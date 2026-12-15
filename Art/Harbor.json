@@ -1,0 +1,112 @@
+{
+  "Casa00": {
+    "pivot_m": [
+      -7,
+      6.86,
+      0
+    ],
+    "local_bounds_m": [
+      [
+        -2.926,
+        -3.737,
+        0.0
+      ],
+      [
+        4.462,
+        3.69,
+        10.236
+      ]
+    ],
+    "triangles": 44640,
+    "fbx_sha256": "f59dfd2ea815073710e467b1fa32e8dfe1c0dce70b93da910ffad2197403aa02",
+    "baked_sha256": "f9ba0d3e1189c6017a3293ff96fabf3591ea5eddc37de4b19d8a392762e762d0"
+  },
+  "Casa01": {
+    "pivot_m": [
+      0,
+      6.76,
+      0
+    ],
+    "local_bounds_m": [
+      [
+        -2.926,
+        -3.69,
+        0.0
+      ],
+      [
+        3.9,
+        3.69,
+        7.396
+      ]
+    ],
+    "triangles": 7848,
+    "fbx_sha256": "67274ee504eeeb3e285f36949aceb244a44d645795260bc612135a534f3847e8",
+    "baked_sha256": "8325fd45006cb150a826a7ff4a4bf61c94ada352fd8bd00e003b6cf29bc130ac"
+  },
+  "Casa03": {
+    "pivot_m": [
+      14,
+      6.76,
+      0
+    ],
+    "local_bounds_m": [
+      [
+        -2.926,
+        -3.69,
+        0.0
+      ],
+      [
+        4.462,
+        3.69,
+        10.236
+      ]
+    ],
+    "triangles": 13944,
+    "fbx_sha256": "e2e59c7d15661f22f3c5b18e248c00446d71da73b638c587bd9401404d9f3253",
+    "baked_sha256": "eb95e8ba4bdab271371b3c3c12d391de9d7102498de53eb68898dcce20c06042"
+  },
+  "Campanile": {
+    "pivot_m": [
+      24.4,
+      3.9,
+      0
+    ],
+    "local_bounds_m": [
+      [
+        -2.2,
+        -2.2,
+        0.0
+      ],
+      [
+        2.2,
+        2.2,
+        23.12
+      ]
+    ],
+    "triangles": 2920,
+    "fbx_sha256": "885937f22893ce11c93b1ec980cef62b3c45aace09e396f5c91e15fa352b1a1b",
+    "baked_sha256": "a77b53985472f2b24c404fbe5dd7152b083bb67b6a5108259d4a4c0db18936f9"
+  },
+  "Beacon": {
+    "pivot_m": [
+      39,
+      -52,
+      0
+    ],
+    "local_bounds_m": [
+      [
+        -10.572,
+        -8.97,
+        -6.893
+      ],
+      [
+        9.915,
+        8.841,
+        18.54
+      ]
+    ],
+    "triangles": 2040,
+    "fbx_sha256": "30b3bb9f344add14af05d3468babb83746e2f839961655e3b0675bd3e8ce5168",
+    "baked_sha256": "9911d2b1046348dd1ab51d0734a72ab7a8f34696ac7e9741921c924ec776b0e7"
+  }
+}

@@ -1,4 +1,5 @@
 #pragma once
+#include "HarborLayout.h"
 #include <cmath>
 #include <algorithm>
 // Units are metres. Positive travel on the ring heads from the pier to the beacon.
@@ -12,7 +13,7 @@ inline double hill(double x,double y){
  double roll=4.+2.8*std::cos(a*3.)+1.7*std::sin(a*5.);
  double ground=5.+ridge+roll*std::min(r/85.,1.)+1.1*std::sin(x*.066)*std::cos(y*.07);
  double blend=std::clamp((std::abs(r-Road)-4.)/14.,0.,1.);
- return -1.8+rise*(1.8+blend*ground+(1.-blend)*(5.+roll));
+ return HarborSurface(x,y,r,-1.8+rise*(1.8+blend*ground+(1.-blend)*(5.+roll)));
 }
 struct Progress{
  int stamps=0,gate=-1;

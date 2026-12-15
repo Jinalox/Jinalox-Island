@@ -21,7 +21,7 @@ public:
 private:
  UPROPERTY() TObjectPtr<class UCameraComponent> Eye;
  FVector2D Move=FVector2D::ZeroVector;
- double Heading=90.,Tilt=-6.,JumpHeight=0.,UpSpeed=0.;
+ double Heading=106.,Tilt=-6.,JumpHeight=0.,UpSpeed=0.;
  void Generate();
 };
 UCLASS()

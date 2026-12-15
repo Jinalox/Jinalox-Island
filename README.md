@@ -1,6 +1,6 @@
 # Jinalox Island | Cape Lantern
 
-Single-player Windows UE 5.9 **source prototype**. The game generates the island at BeginPlay in the engine Entry level. Press Play in the editor to see it. The harbor uses five recovered Blender assets, a curved shopping street, a lantern-lined seawall and seven sailboats. The rest of the island is largely a blockout. Unreal compilation, graphics and performance await Windows verification.
+Single-player Windows UE 5.9 **source prototype**. The game generates the island at BeginPlay in the engine Entry level. Press Play in the editor to see it. The harbor uses five recovered Blender assets, a curved shopping street, a lantern-lined seawall and seven individually animated sailboats on a tidal shelf. The rest of the island is largely a blockout. Unreal compilation, graphics and performance await Windows verification.
 
 ![Blender inspection lineup of the baked harbor assets](Docs/HarborReview.jpg)
 
@@ -8,7 +8,11 @@ Single-player Windows UE 5.9 **source prototype**. The game generates the island
 
 ## Windows
 
-Download Code > Download ZIP, extract to a short path, and close any running editor instance for this project. Install Unreal Engine 5.9 and Visual Studio with Game development with C++, MSVC and Windows SDK. Run Start-Island.bat. It builds JinaloxIslandEditor and launches the game via the installed editor. Set UE59_ROOT for a custom engine folder or enter it when prompted. First startup can require shader compilation. If there is a build error, retain the first error and the UnrealBuildTool log. No standalone executable is included.
+[Windows launch and troubleshooting guide](Docs/Windows.md) · Requires UE 5.9 and a compatible Visual Studio C++ toolchain. Extract the entire project first. Run `Start-Island.bat check` to check paths, `Start-Island.bat smoke` for a headless startup test, then double-click `Start-Island.bat` to play.
+
+![Striped sailboats in the Cape Lantern anchorage](Docs/FleetReview.jpg)
+
+*Blender geometry review using the C++ water and boat meshes at time zero. The scene uses separate inspection lighting and omits the surrounding buildings and terrain. This is not an Unreal screenshot.*
 
 ## Play
 
@@ -55,7 +59,12 @@ g++ -std=c++17 Tests/LanternTrailTest.cpp -o trail-test && ./trail-test
 g++ -std=c++17 Tests/HarborTest.cpp -o harbor-test && ./harbor-test
 ```
 
-On Windows, run the launcher and check for `Harbor asset missing or invalid` in the log. At spawn, look left for awnings and right for sailboats. Walk against a storefront, pass between houses, and check the ends of the seawall. Press R, then T and skate toward the Beacon gate. Check the lanterns, road edges and clock face for clipping or lighting issues.
+To test the coastline, boat motion bounds and face geometry, run the first two commands below. The final command optionally regenerates the Blender inspection image from the test export. Run from the repository root and keep the intermediate file outside Git.
 
+```sh
+g++ -std=c++17 Tests/CoastalArtTest.cpp -o coast-test
+./coast-test sea.txt
+blender -b --python-exit-code 1 -P Tools/ReviewFleet.py -- sea.txt
+```
 
-For gameplay QA, accept the request, follow the brass studs inland, and light Wind Arch. Check that the starting line waits for W. Ride straight to verify five misses (+10 s), then retry with steering. Check that the deck tracks slopes, that R cancels the race without clearing lit lamps, and that finishing the quest awards the badge. The portable tests simulate these rules and routes. The Unreal camera, inputs, materials and frame rate require a Windows playthrough.
+See [the Windows checklist](Docs/Windows.md#first-playable-checks) for input, gameplay and visual QA.

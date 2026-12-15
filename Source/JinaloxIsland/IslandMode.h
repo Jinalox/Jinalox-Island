@@ -28,6 +28,11 @@ private:
  UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Lenses;
  UPROPERTY() TObjectPtr<class UMaterialInterface> LitGlass;
  UPROPERTY() TObjectPtr<class USceneComponent> Deck;
+ UPROPERTY() TObjectPtr<class UProceduralMeshComponent> Water;
+ UPROPERTY() TObjectPtr<class UProceduralMeshComponent> Ripples;
+ UPROPERTY() TArray<TObjectPtr<class UProceduralMeshComponent>> Fleet;
+ bool SceneReady=false,CheckStartup=false;
+ void AnimateHarbor(double Seconds);
  void UpdateTrail();
  void Roam(double Dt);
  FVector2D Move=FVector2D::ZeroVector;

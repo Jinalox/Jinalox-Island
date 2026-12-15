@@ -6,6 +6,10 @@
 #include "Misc/Paths.h"
 #include "Math/RotationMatrix.h"
 #include "HarborData.h"
+#include "CoastalArt.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "HAL/PlatformMisc.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -48,6 +52,7 @@ void AIslandWalker::BeginPlay(){
  Super::BeginPlay();
  SetActorLocation(Ground(Here,1.68));
  Generate();
+ CheckStartup=FParse::Param(FCommandLine::Get(),TEXT("IslandSmoke"));
 }
 void AIslandWalker::Generate(){
  // World-space components stay in place when the camera moves.
@@ -112,7 +117,45 @@ void AIslandWalker::Generate(){
  };
  const FString Navy=TEXT("193349");
  const FString Box=TEXT("Cube"),Ball=TEXT("Sphere"),Pole=TEXT("Cylinder"),Cone=TEXT("Cone");
- Place(Box,TEXT("078CAA"),{0,0,-90},{4200,4200,1.8});
+ // Build each mesh once. Bucket by paint and reverse the winding at the
+ // Unreal boundary so the C++ inspection mesh and the game share normals.
+ auto MarineMesh=[&](const Cape::Marine::Mesh& Model){
+  auto* Part=NewObject<UProceduralMeshComponent>(Land);
+  Part->SetMobility(EComponentMobility::Movable);
+  Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+  Attach(Part);
+  struct FPaintBatch {
+   TArray<FVector> Vertices,Normals;
+   TArray<int32> Indices;
+  };
+  TMap<uint32,FPaintBatch> Groups;
+  for(const auto& Face:Model){
+   const auto Cross=Cape::Marine::normal(Face);
+   const auto Normal=FVector(Cross.x,Cross.y,Cross.z).GetSafeNormal(1.e-20);
+   auto& Group=Groups.FindOrAdd(Face.paint);
+   const int32 K=Group.Vertices.Num();
+   for(const auto& V:{Face.a,Face.b,Face.c}){
+    Group.Vertices.Emplace(V.x*100.,V.y*100.,V.z*100.);
+    Group.Normals.Add(Normal);
+   }
+   Group.Indices.Append({K,K+2,K+1});
+  }
+  int32 Section=0;
+  for(const auto& Pair:Groups){
+   const auto& Batch=Pair.Value;
+   Part->CreateMeshSection(Section,Batch.Vertices,Batch.Indices,Batch.Normals,
+     TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>(),false);
+   Part->SetMaterial(Section++,Color(FString::Printf(TEXT("%06X"),Pair.Key)));
+  }
+  return Part;
+ };
+ Water=MarineMesh(Cape::Marine::ocean());
+ Water->SetCastShadow(false);
+ Ripples=MarineMesh(Cape::Marine::glints());
+ Ripples->SetCastShadow(false);
+ for(int Slot=0;Slot<Cape::Marine::FleetSize;++Slot)
+  Fleet.Add(MarineMesh(Cape::Marine::cutter(Slot)));
+ AnimateHarbor(0.);
  FRandomStream Rand(182);
  for(int i=0;i<1700;i++){
   FVector2D V(Rand.FRandRange(-206,206),Rand.FRandRange(-206,206));
@@ -137,6 +180,7 @@ void AIslandWalker::Generate(){
    Buildings.Add(Name,MoveTemp(Decoded));
   else UE_LOG(LogTemp,Warning,TEXT("Harbor asset missing or invalid: %s"),*Path);
  }
+ int32 PlacedBuildings=0;
  auto Building=[&](const FString& Name,FVector Origin,double Yaw){
   const auto* Data=Buildings.Find(Name);
   if(!Data)return false;
@@ -159,6 +203,7 @@ void AIslandWalker::Generate(){
    Component->CreateMeshSection(Section,Points,Triangles,Normals,TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>(),false);
    Component->SetMaterial(Section++,Color(FColor(Part.red,Part.green,Part.blue).ToHex()));
   }
+  ++PlacedBuildings;
   return true;
  };
  auto WarmLight=[&](FVector Location,float Power,float Radius){
@@ -326,30 +371,6 @@ void AIslandWalker::Generate(){
    WarmLight(Polar(161.82,A,4.14),600.f,290.f);
   }
  }
- // Small sailboats moored in the carved inlet. Sailcloth is double-sided.
- auto* Sails=NewObject<UProceduralMeshComponent>(Land);
- Attach(Sails);
- TArray<FVector> Cloth;
- TArray<int32> Faces;
- for(int i=-3;i<=3;++i){
-  double A=i*.119+.048;
-  FVector Center=Polar(176.+(i%2==0?9.:0.),A,.05);
-  const FRotator Rotation(0,FMath::RadiansToDegrees(A)+63.+i*11.,0);
-  auto Local=[&](double Along,double Up){return Center+Rotation.RotateVector(FVector(Along*100,0,Up*100));};
-  Place(Ball,i%2?TEXT("B63229"):TEXT("086993"),Center,{7.7,2.41,1.22},Rotation);
-  Place(Ball,TEXT("FFF2D6"),Local(0,.37),{7.18,2.24,.82},Rotation);
-  Beam(Navy,Local(0,.61),Local(0,9.25),.085);
-  Beam(Navy,Local(-3.53,.41),Local(0,8.92),.024);
-  for(int Sign:{-1,1}){
-   int32 K=Cloth.Num();
-   Cloth.Add(Local(.14*Sign,1.31));
-   Cloth.Add(Local(3.08*Sign,1.31));
-   Cloth.Add(Local(.14*Sign,Sign==1?8.73:7.82));
-   Faces.Append({K,K+1,K+2,K,K+2,K+1});
-  }
- }
- Sails->CreateMeshSection(0,Cloth,Faces,TArray<FVector>(),TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>(),false);
- Sails->SetMaterial(0,Color(TEXT("FFF1D4")));
  for(int i=0;i<12;i++){
   auto V=Ring(i);double Y=i*30.;
   for(double R:{.975,1.025}){
@@ -366,6 +387,23 @@ void AIslandWalker::Generate(){
   double A=j*Cape::Pi/20;
   Place(Ball,TEXT("54617B"),FVector(-3600,2760*cos(A),4270+2950*sin(A)),{18.,14.,14.});
   Place(Ball,TEXT("599B50"),FVector(-3600,2760*cos(A),4800+2950*sin(A)),{19.,13.,6.});
+ }
+ SceneReady=Base && Buildings.Num()==5 && PlacedBuildings==16 && Deck && Eye
+    && LampLights.Num()==Cape::LampCount && Lenses.Num()==Cape::LampCount
+    && Fleet.Num()==Cape::Marine::FleetSize && Water->GetNumSections()>=7 && Ripples->GetNumSections()>0;
+ UE_LOG(LogTemp,Display,TEXT("Cape Lantern scene %s | %d assets, %d buildings, %d boats, %d lanterns"),
+        SceneReady?TEXT("ready"):TEXT("incomplete"),Buildings.Num(),PlacedBuildings,Fleet.Num(),LampLights.Num());
+}
+
+void AIslandWalker::AnimateHarbor(double Seconds){
+ const double Tide=Cape::Marine::tide(Seconds)*100.;
+ Water->SetRelativeLocation(FVector(0,0,Tide));
+ Ripples->SetRelativeLocation(FVector(48.*sin(.73*Seconds),85.*sin(.51*Seconds),Tide));
+ for(int32 i=0;i<Fleet.Num();++i){
+  const auto Pose=Cape::Marine::mooring(i,Seconds);
+  Fleet[i]->SetRelativeLocationAndRotation(
+    FVector(Pose.location.x,Pose.location.y,Pose.location.z)*100.,
+    FRotator(Pose.pitch,Pose.yaw,Pose.roll));
  }
 }
 
@@ -433,6 +471,15 @@ void AIslandWalker::Roam(double Dt){
 
 void AIslandWalker::Tick(float DeltaSeconds){
  Super::Tick(DeltaSeconds);
+ AnimateHarbor(GetWorld()->GetTimeSeconds());
+ if(CheckStartup && GetController()){
+  CheckStartup=false;
+  const bool Passed=SceneReady && IsLocallyControlled() && !GetActorLocation().ContainsNaN()
+                  && (Here-Ring(0)).Size()<1.;
+  UE_LOG(LogTemp,Display,TEXT("ISLAND_SMOKE_%s"),Passed?TEXT("PASS"):TEXT("FAIL"));
+  FPlatformMisc::RequestExit(false,TEXT("JinaloxIsland.Smoke"));
+  return;
+ }
  auto* PC=Cast<APlayerController>(GetController());if(!PC)return;
  const double Dt=FMath::Min(.08,double(DeltaSeconds));
  NoticeTime-=DeltaSeconds;

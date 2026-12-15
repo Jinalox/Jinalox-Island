@@ -1,0 +1,8 @@
+{
+ "FileVersion": 3,
+ "EngineAssociation": "5.9",
+ "Category": "Games",
+ "Description": "Jinalox Island - Cape Lantern",
+ "Modules": [{"Name":"JinaloxIsland","Type":"Runtime","LoadingPhase":"Default"}],
+ "Plugins": [{"Name":"ProceduralMeshComponent","Enabled":true},{"Name":"PythonScriptPlugin","Enabled":true}]
+}

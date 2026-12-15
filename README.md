@@ -16,7 +16,21 @@ Download Code > Download ZIP, extract to a short path, and close any running edi
 - E stamps the passport at four orange gates. Follow the coastal circuit.
 - Press T at Harbor to start a lap. Follow the HUD through twelve checkpoints in order. Best lap and stamps last for the current session.
 
-Walking and first-person skating share an analytical terrain surface. Buildings, the seawall and lighthouse use approximate movement barriers. Other props can be walked through. A visible board, interiors, NPCs, multiplayer and save files remain future work.
+### Lantern Trail
+
+At the starting arch, look for Nell, the gull in a navy cap perched on a coral postbox. Press **Q** to take her request. Follow the brass studs between the shops, then use the HUD bearing and distance to find the closest unlit lantern. Turn until the bearing reads **Ahead**. Away from the alley the bearing points directly at the destination, so steer around obstacles.
+
+- Visit **Wind Arch** on the summit, **Beacon Bluff** by the lighthouse and **Tide Garden** beyond the Cove gate in any order. Press **Q** within 4.5 metres of each post. Its blue lens turns gold.
+- Press **R** to get back to Nell and **Q** to collect the Lamplighter badge after lighting all three. Returning preserves lanterns and records. Quitting clears them.
+- Switch to the board with **B** and look down to see the deck. Slopes affect coasting. Hold left Ctrl to slow down on steep ground.
+
+### Wind Arch downhill
+
+Lighting Wind Arch unlocks **F** anywhere outside a timed coastal lap. Press it to line up for a 100 m downhill sprint toward Meadow. Release and press **W** to start. The camera follows the descent automatically. Hold **A** to carve left or **D** to carve right. Hold **left Ctrl** for a slower line.
+
+Thread six flag pairs. Each clean gate builds speed up to a streak of three. Each miss resets the streak and adds two seconds to the displayed time. The gold flags mark the finish. Press **F** for an immediate retry or **R** to exit to Harbor. You can also keep skating after crossing the line.
+
+Walking and first-person skating share an analytical terrain surface. Buildings, the seawall and lighthouse use approximate movement barriers. Other props can be walked through. Interiors, roaming characters, multiplayer and save files remain future work.
 
 ## Harbor asset pipeline
 
@@ -37,7 +51,11 @@ Run the engine-independent checks from the project root with a C++17 compiler.
 
 ```sh
 g++ -std=c++17 Tests/IslandRulesTest.cpp -o rules-test && ./rules-test
+g++ -std=c++17 Tests/LanternTrailTest.cpp -o trail-test && ./trail-test
 g++ -std=c++17 Tests/HarborTest.cpp -o harbor-test && ./harbor-test
 ```
 
 On Windows, run the launcher and check for `Harbor asset missing or invalid` in the log. At spawn, look left for awnings and right for sailboats. Walk against a storefront, pass between houses, and check the ends of the seawall. Press R, then T and skate toward the Beacon gate. Check the lanterns, road edges and clock face for clipping or lighting issues.
+
+
+For gameplay QA, accept the request, follow the brass studs inland, and light Wind Arch. Check that the starting line waits for W. Ride straight to verify five misses (+10 s), then retry with steering. Check that the deck tracks slopes, that R cancels the race without clearing lit lamps, and that finishing the quest awards the badge. The portable tests simulate these rules and routes. The Unreal camera, inputs, materials and frame rate require a Windows playthrough.

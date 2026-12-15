@@ -1,6 +1,7 @@
 #include "IslandMode.h"
 #include "Camera/CameraComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Math/RotationMatrix.h"
@@ -29,6 +30,8 @@ FVector2D Ring(int I){
  return FVector2D(std::cos(A),std::sin(A))*Cape::Road;
 }
 FVector Ground(FVector2D P,double H=0){return FVector(P.X,P.Y,Cape::hill(P.X,P.Y)+H)*100.;}
+FVector2D SiteXY(Cape::Site S){return {S.x,S.y};}
+const TCHAR* LampNames[]={TEXT("Beacon Bluff"),TEXT("Wind Arch"),TEXT("Tide Garden")};
 const TCHAR* Stops[]={TEXT("Harbor"),TEXT("Beacon"),TEXT("Meadow"),TEXT("Cove")};
 }
 AIslandMode::AIslandMode(){
@@ -86,6 +89,7 @@ void AIslandWalker::Generate(){
   double R=std::hypot(X-1,Y-1);
   double Z=Cape::hill(X-1,Y-1);
   int S=std::abs(R-Cape::Road)<4.?0:Z<2.5?1:Z>31.?4:Z>16.?3:2;
+  if(X-1<-41 && X-1>-151 && std::abs(Y-1)<8.)S=0;
   int K=j*W+i;
   Idx[S].Append({K-W-1,K-1,K,K-W-1,K,K-W});
  }
@@ -114,6 +118,9 @@ void AIslandWalker::Generate(){
   FVector2D V(Rand.FRandRange(-206,206),Rand.FRandRange(-206,206));
   double R=V.Size();
   if(R>201||std::abs(R-155)<11||V.X>107||V.Y>176||std::abs(V.Y)<22)continue;
+  bool InGlade=false;
+  for(const auto& Lamp:Cape::Lamps)if((V-SiteXY(Lamp)).Size()<9.)InGlade=true;
+  if(InGlade)continue;
   double H=Rand.FRandRange(2.4f,7.5f);
   Place(Pole,TEXT("75402E"),Ground(V,.33*H),{.34,.34,H*.8});
   Place(Ball,i%2?TEXT("227559"):TEXT("3A9057"),Ground(V,.77*H),{H*.96,H*.87,H*.76});
@@ -163,6 +170,7 @@ void AIslandWalker::Generate(){
   Glow->SetIntensity(Power);
   Glow->SetAttenuationRadius(Radius);
   Attach(Glow);
+  return Glow;
  };
  auto Polar=[](double Radius,double Angle,double Z){
   return FVector(Radius*std::cos(Angle),Radius*std::sin(Angle),Z)*100.;
@@ -171,6 +179,89 @@ void AIslandWalker::Generate(){
   const FVector Axis=B-A;
   Place(Pole,Hex,(A+B)*.5,{Diameter,Diameter,Axis.Size()*.01},FRotationMatrix::MakeFromZ(Axis).Rotator());
  };
+ // A separate root keeps the deck level when the player looks down.
+ Deck=NewObject<USceneComponent>(Land);
+ Attach(Deck);
+ auto BoardPart=[&](FString Shape,FString Paint,FVector Offset,FVector Size,FRotator Turn){
+  auto* Part=NewObject<UStaticMeshComponent>(Land);
+  auto Path=FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"),*Shape,*Shape);
+  Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+  Part->SetMaterial(0,Color(Paint));
+  Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+  Part->SetupAttachment(Deck);
+  Part->SetRelativeTransform(FTransform(Turn,Offset,Size));
+  Part->RegisterComponent();
+ };
+ BoardPart(Box,TEXT("F3AE59"),{0,0,9},{.67,.235,.023},FRotator::ZeroRotator);
+ BoardPart(Box,Navy,{0,0,10.4},{.67,.234,.008},FRotator::ZeroRotator);
+ for(int End:{-1,1}){
+  BoardPart(Ball,TEXT("E95B44"),{End*34.,0,11},{.25,.235,.035},FRotator(End*12.,0,0));
+  BoardPart(Box,TEXT("FFE097"),{End*27.,0,10.9},{.027,.235,.005},FRotator::ZeroRotator);
+  for(int SideSign:{-1,1})
+   BoardPart(Pole,TEXT("FFD57E"),{End*23.,SideSign*9.,4.5},{.078,.078,.042},FRotator(0,0,90));
+ }
+ Deck->SetVisibility(false,true);
+ // Brass studs mark the alley from the post to the inland trail.
+ for(int i=0;i<=10;++i){
+  const auto Way=SiteXY(Cape::Alley(140.+i));
+  Place(Pole,TEXT("FFCF52"),Ground(Way,.021),{.26,.26,.022});
+ }
+ // Nell, the harbor postmaster, faces the arrival gate from a coral parcel box.
+ const FVector Mail=Ground(SiteXY(Cape::Post));
+ const FRotator Face(0,-45,0);
+ auto Perch=[&](double X,double Y,double Z){return Mail+Face.RotateVector(FVector(X,Y,Z));};
+ Place(Box,TEXT("D54939"),Perch(0,0,49),{.69,.72,.98},Face);
+ Place(Box,Navy,Perch(0,0,100),{.79,.81,.08},Face);
+ Place(Box,TEXT("FFDC88"),Perch(35,0,74),{.04,.54,.14},Face);
+ Place(Box,Navy,Perch(38,0,74),{.04,.41,.06},Face);
+ Place(Ball,TEXT("FFF9DF"),Perch(0,0,129),{.67,.53,.56},Face);
+ Place(Ball,TEXT("FFF9DF"),Perch(17,0,158),{.46,.46,.46});
+ Place(Ball,TEXT("FFA72B"),Perch(42,0,155),{.28,.19,.11},Face);
+ for(int Sign:{-1,1}){
+  Place(Ball,Navy,Perch(34,Sign*13,161),{.066,.066,.08});
+  Place(Ball,TEXT("6C99A9"),Perch(-9,Sign*22,132),{.62,.15,.31},Face);
+ }
+ Place(Pole,Navy,Perch(18,0,179),{.39,.39,.14});
+ Place(Ball,Navy,Perch(33,0,175),{.37,.38,.04},Face);
+ Place(Ball,TEXT("FFCE59"),Perch(38,0,181),{.069,.07,.07});
+ // Lantern posts. Each lens and light is independent of the shared scenery batches.
+ for(int i=0;i<Cape::LampCount;++i){
+  const FVector Foot=Ground(SiteXY(Cape::Lamps[i]));
+  auto At=[&](double Z){return Foot+FVector(0,0,Z);};
+  Place(Pole,TEXT("B67B50"),At(8),{1.8,1.8,.62});
+  Place(Pole,Navy,At(149),{.22,.22,2.6});
+  Place(Pole,TEXT("FFD580"),At(264),{.46,.46,.16});
+  Place(Pole,Navy,At(279),{1.08,1.08,.16});
+  Place(Cone,TEXT("D54939"),At(405),{1.72,1.72,.67});
+  Place(Ball,TEXT("FFD580"),At(441),{.23,.23,.23});
+  for(int j=0;j<4;++j){
+   double A=j*Cape::Pi*.5;
+   Place(Pole,Navy,At(330)+FVector(46*cos(A),46*sin(A),0),{.055,.055,.94});
+  }
+  auto* Lens=NewObject<UStaticMeshComponent>(Land);
+  Lens->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+  Lens->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+  Lens->SetRelativeLocation(At(330));
+  Lens->SetRelativeScale3D(FVector(.9,.9,1.02));
+  Lens->SetMaterial(0,Color(TEXT("499CA5")));
+  Attach(Lens);
+  Lenses.Add(Lens);
+  LampLights.Add(WarmLight(At(330),0.f,760.f));
+ }
+ LitGlass=Color(TEXT("FFF099"));
+ // Gate pairs alternate colors. The center of each pair matches the scoring plane.
+ for(int i=0;i<Cape::FlagCount;++i){
+  const Cape::Site Mark=Cape::Flags[i];
+  const FString Paint=i==Cape::FlagCount-1?TEXT("FFCE59"):i%2?TEXT("049EAE"):TEXT("F04A3B");
+  for(int Sign:{-1,1}){
+   const FVector Foot=Ground({Mark.x,Mark.y+Sign*Cape::Opening});
+   Place(Pole,Navy,Foot+FVector(0,0,135),{.105,.105,3.25});
+   Place(Ball,Paint,Foot+FVector(0,0,302),{.27,.27,.27});
+   for(int Band=0;Band<4;Band++){
+    Place(Box,Band==2?TEXT("FFF5C6"):Paint,Foot+FVector(0,Sign*34,271-26*Band),{.08,.68,.26});
+   }
+  }
+ }
  const TCHAR* Homes[]={TEXT("Casa01"),TEXT("Casa03"),TEXT("Casa00"),TEXT("Casa01"),TEXT("Casa00"),TEXT("Casa03"),TEXT("Casa01")};
  for(int i=-7;i<=7;++i){
   const double Angle=i*Cape::HouseStep;
@@ -278,16 +369,30 @@ void AIslandWalker::Generate(){
  }
 }
 
-void AIslandWalker::Tick(float DeltaSeconds){
- Super::Tick(DeltaSeconds);
- auto* PC=Cast<APlayerController>(GetController());if(!PC)return;
- double Dt=FMath::Min(.08,double(DeltaSeconds));
+void AIslandWalker::UpdateTrail(){
+ const Cape::Site Pos={Here.X,Here.Y};
+ if(Trail.talk(Pos)){
+  Notice=Trail.delivered?TEXT("Nell: The boats are home! You earned the Lamplighter badge.")
+                        :TEXT("Nell: Help the boats find home. Light all three lanterns!");
+  NoticeTime=4.;
+  return;
+ }
+ const int Lit=Trail.light(Pos);
+ if(Lit<0)return;
+ Lenses[Lit]->SetMaterial(0,LitGlass);
+ LampLights[Lit]->SetIntensity(4200.f);
+ Notice=Lit==Cape::Summit?TEXT("Wind Arch lit! Press F to line up for the downhill.")
+                         :FString::Printf(TEXT("%s lit!   %d / 3 lanterns"),LampNames[Lit],Trail.count());
+ NoticeTime=3.;
+}
+
+void AIslandWalker::Roam(double Dt){
+ auto* PC=Cast<APlayerController>(GetController());
+ if(!PC)return;
  float MX=0,MY=0;PC->GetInputMouseDelta(MX,MY);
  Heading=FRotator::NormalizeAxis(Heading+MX*.145);
  Tilt=FMath::Clamp(Tilt+MY*.145,-82.,82.);
  if(PC->WasInputKeyJustPressed(EKeys::B))Board=!Board;
- if(PC->WasInputKeyJustPressed(EKeys::P))Clean=!Clean;
- if(PC->WasInputKeyJustPressed(EKeys::R)){Here=Ring(0);Heading=106.;Move=FVector2D::ZeroVector;Trip.gate=-1;}
  if(PC->WasInputKeyJustPressed(EKeys::SpaceBar)&&JumpHeight<=0)UpSpeed=Board?5.:3.8;
  UpSpeed-=12.*Dt;JumpHeight=FMath::Max(0.,JumpHeight+UpSpeed*Dt);
  if(JumpHeight<=0)UpSpeed=0;
@@ -301,43 +406,135 @@ void AIslandWalker::Tick(float DeltaSeconds){
  if(Brake)Wish=FVector2D::ZeroVector;
  double Response=Brake?11.:(Board?(Wish.IsNearlyZero()?.65:3.3):13.);
  Move+=(Wish*Speed-Move)*(1.-exp(-Dt*Response));
+ if(Board && !Brake && JumpHeight==0.){
+  auto Height=[&](double X,double Y){return Cape::hill(Here.X+X,Here.Y+Y);};
+  Move.X+=Dt*Cape::SlopeImpulse(Height(-1,0),Height(1,0));
+  Move.Y+=Dt*Cape::SlopeImpulse(Height(0,-1),Height(0,1));
+ }
  const auto Previous=Here;
  Here+=Move*Dt;
  Cape::KeepOutOfHarborWalls(Here.X,Here.Y);
- // Stop at the cove shoulders without snapping an approaching player inland.
  if((Here-Previous).Size()>1.7 || Cape::hill(Here.X,Here.Y)<.15){
   Here=Previous;
   Move=FVector2D::ZeroVector;
  }
  double Bound=Cape::coast(atan2(Here.Y,Here.X))-8.;
  if(Here.Size()>Bound)Here=Here.GetSafeNormal()*Bound;
- SetActorLocationAndRotation(Ground(Here,1.68+JumpHeight),FRotator(Tilt,Heading,0));
- Eye->SetFieldOfView(PC->IsInputKeyDown(EKeys::RightMouseButton)?52.f:88.f);
+ SpeedKmh=Dt>0.?(Here-Previous).Size()*3.6/Dt:0.;
  Near=-1;
  for(int I=0;I<12;I++)if((Here-Ring(I)).Size()<5.)Near=I;
  if(Near>=0&&Near%3==0&&PC->WasInputKeyJustPressed(EKeys::E))Trip.collect(Near/3);
- if(Near==0&&PC->WasInputKeyJustPressed(EKeys::T)){Trip.start();Board=true;}
+ if(Near==0&&PC->WasInputKeyJustPressed(EKeys::T)){
+  Trip.start();Board=true;NoticeTime=0.;
+ }
+ if(Trip.gate<0 && PC->WasInputKeyJustPressed(EKeys::Q))UpdateTrail();
  Trip.tick(Dt,Near);
 }
+
+void AIslandWalker::Tick(float DeltaSeconds){
+ Super::Tick(DeltaSeconds);
+ auto* PC=Cast<APlayerController>(GetController());if(!PC)return;
+ const double Dt=FMath::Min(.08,double(DeltaSeconds));
+ NoticeTime-=DeltaSeconds;
+ if(PC->WasInputKeyJustPressed(EKeys::P))Clean=!Clean;
+ const bool ReturnHome=PC->WasInputKeyJustPressed(EKeys::R);
+ const bool Stage=!ReturnHome && Trip.gate<0 && Trail.burning(Cape::Summit)
+                  && PC->WasInputKeyJustPressed(EKeys::F);
+ if(ReturnHome || Stage){
+  Run.reset();
+  Move=FVector2D::ZeroVector;
+  Near=-1;
+  JumpHeight=UpSpeed=NoticeTime=SpeedKmh=0.;
+  if(ReturnHome){
+   Here=Ring(0);Heading=106.;Tilt=-6.;Trip.gate=-1;Near=0;
+  }else{
+   Run.stage();Board=true;
+  }
+ }
+ double Bank=0.;
+ if(Run.active()){
+  const int Steer=PC->IsInputKeyDown(EKeys::A)-PC->IsInputKeyDown(EKeys::D);
+  // Require a fresh push after staging, even when arriving with W held.
+  Run.ride(DeltaSeconds,!Stage && PC->WasInputKeyJustPressed(EKeys::W),Steer,PC->IsInputKeyDown(EKeys::LeftControl));
+  Here=SiteXY(Run.pos);
+  Heading=180.;
+  const double Drop=Cape::hill(Here.X,Here.Y)-Cape::hill(Here.X-10.,Here.Y);
+  Tilt=FMath::RadiansToDegrees(atan2(-Drop,10.))-5.;
+  Bank=-Run.side*.42;
+  SpeedKmh=Run.speed*3.6;
+  if(!Run.active()){
+   Move=FVector2D(-Run.speed,Run.side);
+   NoticeTime=6.;
+   Notice=FString::Printf(TEXT("%s   %.2f s   |   +%d s   |   Best %.2f s   [F] Retry"),
+    Run.missed==0?TEXT("Clean sweep!"):TEXT("Finish"),Run.score(),Run.missed*Cape::Penalty,Run.best);
+  }
+ }else if(!ReturnHome)Roam(Dt);
+ SetActorLocationAndRotation(Ground(Here,1.68+JumpHeight),FRotator(Tilt,Heading,Bank));
+ if(Deck->IsVisible()!=Board)Deck->SetVisibility(Board,true);
+ if(Board){
+  const double Rad=FMath::DegreesToRadians(Heading);
+  const FVector2D Nose(cos(Rad),sin(Rad)),Right(-sin(Rad),cos(Rad));
+  auto Slope=[&](FVector2D Axis){
+   auto Ahead=Here+Axis*.5,Behind=Here-Axis*.5;
+   return FMath::RadiansToDegrees(atan(Cape::hill(Ahead.X,Ahead.Y)-Cape::hill(Behind.X,Behind.Y)));
+  };
+  Deck->SetWorldLocationAndRotation(Ground(Here,JumpHeight+.035),FRotator(Slope(Nose),Heading,-Slope(Right)));
+ }
+ const bool Zoom=!Run.active() && PC->IsInputKeyDown(EKeys::RightMouseButton);
+ Eye->SetFieldOfView(Zoom?52.f:88.f+float(FMath::Min(SpeedKmh*.1,7.)));
+}
+
 void AIslandHUD::DrawHUD(){
  Super::DrawHUD();
  const auto* W=Cast<AIslandWalker>(GetOwningPawn());
  if(!W||W->Clean||!Canvas||!GEngine)return;
- auto& T=W->Trip;
- float S=FMath::Clamp(Canvas->SizeX/1440.f,.75f,1.9f);
+ const auto& T=W->Trip;
+ const auto& Trail=W->Trail;
+ const auto& Run=W->Run;
+ float S=FMath::Clamp(Canvas->SizeX/1440.f,.62f,1.9f);
  int N=0;for(int I=0;I<4;I++)N+=(T.stamps>>I)&1;
  auto Line=[&](FString Text,float Y){
-  DrawRect(FLinearColor(.01f,.029f,.054f,.81f),23*S,Y,610*S,39*S);
+  DrawRect(FLinearColor(.01f,.029f,.054f,.81f),23*S,Y,700*S,39*S);
   DrawText(Text,FLinearColor::White,37*S,Y+9*S,GEngine->GetMediumFont(),S);
  };
- Line(FString::Printf(TEXT("CAPE LANTERN    /    %s     |     Passport %d / 4     |     Best %.1f s"),W->Board?TEXT("Skate"):TEXT("Walk"),N,T.best),22*S);
- if(T.gate>0){
-  auto D=Ring(T.gate%12)-W->Here;
+ auto Bearing=[&](FVector2D Target){
+  auto D=Target-W->Here;
   double Angle=FRotator::NormalizeAxis(FMath::RadiansToDegrees(atan2(D.Y,D.X))-W->GetActorRotation().Yaw);
-  Line(FString::Printf(TEXT("Gate %d / 12    %s %.0f m    |    %.1f seconds"),T.gate,Angle>11?TEXT("Right"):Angle< -11?TEXT("Left"):TEXT("Ahead"),D.Size(),T.elapsed),66*S);
- } else if(W->Near>=0&&W->Near%3==0){
-  int I=W->Near/3;
-  Line(FString::Printf(TEXT("%s    %s      %s"),Stops[I],T.stamps&(1<<I)?TEXT("Stamped"):TEXT("[E] Stamp passport"),I==0?TEXT("[T] Start time trial"):TEXT("")),66*S);
- } else if(N==4)Line(TEXT("All four stamps found. Return to the harbor for a timed lap."),66*S);
+  if(FMath::Abs(Angle)<3.)return FString::Printf(TEXT("Ahead %.0f m"),D.Size());
+  return FString::Printf(TEXT("%s %.0f deg   %.0f m"),Angle>0?TEXT("Right"):TEXT("Left"),FMath::Abs(Angle),D.Size());
+ };
+ if(Run.active()){
+  Line(FString::Printf(TEXT("WIND ARCH    /    %.2f s     |     %d clean in a row     |     %.0f km/h"),Run.score(),Run.streak,W->SpeedKmh),22*S);
+  const auto Goal=Cape::Flags[Run.passed];
+  const double Shift=Goal.y-Run.pos.y;
+  Line(FString::Printf(TEXT("Gate %d / %d     %s    %.0f m     |     Misses %d  (+%d s)"),
+    Run.passed+1,Cape::FlagCount,Shift>1.?TEXT("Left"):Shift< -1.?TEXT("Right"):TEXT("Straight"),
+    Run.pos.x-Goal.x,Run.missed,Run.missed*Cape::Penalty),66*S);
+  if(Run.phase==Cape::Heat::Ready)Line(TEXT("[W] Push off. Thread the flags for a speed boost."),110*S);
+  Line(TEXT("A / D Carve    Ctrl Slow    F Restart    R Leave"),Canvas->SizeY-64*S);
+  return;
+ }
+ Line(FString::Printf(TEXT("%s   /   %s   %.0f km/h    |    Passport %d / 4    |    Lap best %.1f s"),
+  Trail.delivered?TEXT("LAMPLIGHTER"):TEXT("CAPE LANTERN"),W->Board?TEXT("Skate"):TEXT("Walk"),W->SpeedKmh,N,T.best),22*S);
+ if(T.gate>0){
+  Line(FString::Printf(TEXT("Gate %d / 12    %s    |    %.1f seconds"),T.gate,*Bearing(Ring(T.gate%12)),T.elapsed),66*S);
+ }else{
+  const Cape::Site Here={W->Here.X,W->Here.Y};
+  if(!Trail.delivered){
+   int I=Trail.next(Here);
+   const auto Target=I<0?Cape::Post:Cape::Lamps[I];
+   const auto Way=Cape::Guide(Here,Target);
+   const bool ViaAlley=Cape::Distance(Way,Target)>.01;
+   const FString Action=Cape::Distance(Here,Target)<=Cape::Reach
+    ?FString(I<0?TEXT("[Q] Talk to Nell"):TEXT("[Q] Light lantern")):Bearing(SiteXY(Way));
+   Line(FString::Printf(TEXT("Lantern Trail  %d / 3    |    %s    %s"),Trail.count(),ViaAlley?TEXT("Brass alley"):I<0?TEXT("Harbor post"):LampNames[I],*Action),66*S);
+  }
+  if(W->Near>=0&&W->Near%3==0){
+   int I=W->Near/3;
+   Line(FString::Printf(TEXT("%s    %s      %s"),Stops[I],T.stamps&(1<<I)?TEXT("Stamped"):TEXT("[E] Stamp passport"),I==0?TEXT("[T] Start time trial"):TEXT("")),110*S);
+  }
+  if(W->NoticeTime>0.)Line(W->Notice,154*S);
+  if(Trail.burning(Cape::Summit))Line(FString::Printf(TEXT("[F] Wind Arch downhill    |    Best %.2f s"),Run.best),Canvas->SizeY-108*S);
+ }
  Line(TEXT("WASD Move   B Board   Ctrl Brake   Space Hop   R Harbor   P Hide HUD"),Canvas->SizeY-64*S);
 }
